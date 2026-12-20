@@ -1,12 +1,21 @@
 ## Interface: 16001
-## Title: |cff6ee7b7Forever|rPrep
+## Title: |cff3ee082Forever|r|cffe8dec4Prep|r
 ## Notes: High-end WoW: Forever raid buff, exclusive-slot consumable, saved presets & profiles, and Auctionator craft-vs-buy tracker.
 ## Author: Dustin & Friends
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1885017
+## IconTexture: Interface\AddOns\ForeverPrep\Media\ForeverPrep_64
+## AddonCompartmentFunc: ForeverPrep_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: ForeverPrep_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: ForeverPrep_OnAddonCompartmentLeave
 ## OptionalDeps: Auctionator, Auc-Advanced, TradeSkillMaster
 ## SavedVariables: ForeverPrepDB
 ## SavedVariablesPerCharacter: ForeverPrepCharDB
+
+Libs\LibStub.lua
+Libs\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0.lua
 
 Data.lua
 Recipes.lua
