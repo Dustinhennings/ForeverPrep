@@ -1,6 +1,29 @@
 local addonName, FP = ...
 
-FP.VERSION = "2.3.0"
+FP.VERSION = "2.4.0"
+FP.ICON_64  = "Interface\\AddOns\\ForeverPrep\\Media\\ForeverPrep_64"
+FP.ICON_128 = "Interface\\AddOns\\ForeverPrep\\Media\\ForeverPrep_128"
+
+-- "Alchemist's Crest" Unified UI Theme (sampled directly from ForeverPrep crest art)
+FP.THEME = {
+    bgDark       = { 0.067, 0.075, 0.094, 0.97 }, -- Obsidian stone backdrop (#111318)
+    bgCard       = { 0.098, 0.114, 0.149, 0.96 }, -- Carved slate card (#191D26)
+    bgRow        = { 0.090, 0.106, 0.141, 0.95 }, -- Primary row fill
+    bgRowAlt     = { 0.075, 0.088, 0.118, 0.95 }, -- Subtle alternating zebra row
+    bgRowHover   = { 0.129, 0.157, 0.208, 0.98 }, -- Soft hover lift
+    bgBtn        = { 0.125, 0.149, 0.196, 1.00 }, -- Control fill (#202632)
+    bgBtnHover   = { 0.169, 0.204, 0.267, 1.00 }, -- Control hover
+    bgInput      = { 0.047, 0.055, 0.075, 1.00 }, -- Deep input well
+    bgEmerald    = { 0.078, 0.184, 0.141, 1.00 }, -- Active emerald pill/tab fill
+    bgAmber      = { 0.188, 0.133, 0.055, 0.96 }, -- Warning/cover box fill
+    bdSlate      = { 0.220, 0.259, 0.329, 1.00 }, -- Hairline slate border
+    bdSubtle     = { 0.165, 0.196, 0.255, 0.95 }, -- Row hairline
+    bdGold       = { 0.710, 0.537, 0.220, 0.95 }, -- Antique crest gold (#B58938)
+    bdGoldBright = { 0.886, 0.718, 0.357, 1.00 }, -- Bright gold trim (#E2B75B)
+    bdEmerald    = { 0.243, 0.878, 0.510, 0.95 }, -- Glowing emerald potion (#3EE082)
+    bdAmber      = { 0.961, 0.651, 0.137, 0.95 }, -- Amber warning (#F5A623)
+    bdCrimson    = { 0.910, 0.329, 0.329, 0.95 }, -- Crimson alert (#E85454)
+}
 
 FP.TABS = {
     { id = "slots",  label = "Consumables" },

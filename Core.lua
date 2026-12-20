@@ -11,6 +11,7 @@ local DEFAULT_BAR_LAYOUT = {
     alpha        = 1.0,
     zoomIcons    = true,
     sortMode     = "category",
+    borderStyle  = "crest",
 }
 
 local DEFAULT_STOCK_LAYOUT = {
@@ -24,10 +25,11 @@ local DEFAULT_STOCK_LAYOUT = {
     alpha        = 1.0,
     zoomIcons    = true,
     sortMode     = "urgency",
+    borderStyle  = "crest",
 }
 
 local DEFAULT_CHAR_SETTINGS = {
-    dbVersion        = 24,
+    dbVersion        = 25,
     selectedClass    = nil,
     selectedSpec     = nil,
     presetTier       = "standard",
@@ -44,8 +46,12 @@ local DEFAULT_CHAR_SETTINGS = {
     stockPos         = { point = "CENTER", relPoint = "CENTER", x = 0, y = -230 },
     lowTimerMinutes  = 5,
     showLowStockHUD  = true,
-    showLauncher     = true,
-    launcherPos      = { point = "TOPRIGHT", relPoint = "TOPRIGHT", x = -220, y = -160 },
+    showLauncher         = true,
+    buttonMode           = "minimap", -- "minimap" | "floating" | "hidden"
+    floatingButtonLocked = false,
+    floatingButtonSize   = 38,
+    minimap              = { hide = false, minimapPos = 220, lock = false },
+    launcherPos          = { point = "TOPRIGHT", relPoint = "TOPRIGHT", x = -220, y = -160 },
     listPrefix       = "ForeverPrep",
     ahMode           = "smart",
     ahOverrides      = {},
@@ -122,6 +128,18 @@ local function MigrateDB(db)
     if db.buffEnabled then db.buffEnabled.buff_bshout = nil end
     if db.raidComp then db.raidComp.bshout = nil end
     db.campEnabled = nil
+    -- v2.4.0 migration: upgrade legacy floating launcher flag into 3-mode collectable minimap / floating / hidden button
+    if (db.dbVersion or 0) < 25 then
+        if db.buttonMode == nil then
+            if db.showLauncher == false then
+                db.buttonMode = "hidden"
+            else
+                db.buttonMode = "minimap"
+            end
+        end
+        db.minimap = db.minimap or { hide = false, minimapPos = 220, lock = false }
+        db.minimap.hide = (db.buttonMode ~= "minimap")
+    end
 end
 
 function FP.MarkProfileDirty()
@@ -350,7 +368,74 @@ function FP.CopyMainLayoutToStock()
 end
 
 function FP.Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff6ee7b7[ForeverPrep]|r " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff3ee082[ForeverPrep]|r " .. tostring(msg))
+end
+
+function FP.GetSummaryCounts()
+    local missingBuffs, shortStock = 0, 0
+    if not ForeverPrepCharDB then return 0, 0 end
+    for _, e in ipairs(FP.GetActiveTrackedEntries()) do
+        local state, _, bag, tgt = FP.EvaluateEntry(e)
+        if state == "MISSING" or state == "LOW_TIME" then missingBuffs = missingBuffs + 1 end
+        if e.kind ~= "buff" and not e.isBuffOnly and tgt > 0 and bag < tgt then shortStock = shortStock + 1 end
+    end
+    return missingBuffs, shortStock
+end
+
+function FP.SetHUDShown(shown, silent)
+    if not ForeverPrepCharDB then return end
+    local want = shown and true or false
+    ForeverPrepCharDB.hudEnabled = want
+    if InCombatLockdown() then
+        FP.pendingHUDRefresh = true
+        if not silent then
+            FP.Print("HUD set to " .. (want and "|cff3ee082SHOWN|r" or "|cfff5a623HIDDEN|r") .. " (will apply as soon as combat ends).")
+        end
+    else
+        if FP.ApplyHUDStateDriver then FP.ApplyHUDStateDriver() end
+        if FP.UpdateHUD then FP.UpdateHUD() end
+        if not silent then
+            if want then
+                FP.Print("HUD |cff3ee082SHOWN|r.")
+            else
+                FP.Print("HUD |cfff5a623HIDDEN|r (type |cffffffff/prep show|r or Right-Click the ForeverPrep icon to restore).")
+            end
+        end
+    end
+    if FP.RefreshUI then FP.RefreshUI() end
+end
+
+function FP.ToggleHUD()
+    if not ForeverPrepCharDB then return end
+    FP.SetHUDShown(not ForeverPrepCharDB.hudEnabled)
+end
+
+-- Blizzard Addon Compartment callbacks (declared in ForeverPrep.toc)
+function ForeverPrep_OnAddonCompartmentClick(_, buttonName)
+    if buttonName == "RightButton" then
+        FP.ToggleHUD()
+    elseif IsShiftKeyDown() and FP.SyncToAuctionator then
+        FP.SyncToAuctionator((ForeverPrepCharDB and ForeverPrepCharDB.ahMode) or "smart")
+    elseif FP.ToggleUI then
+        FP.ToggleUI()
+    end
+end
+
+function ForeverPrep_OnAddonCompartmentEnter(_, menuButtonFrame)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(menuButtonFrame or UIParent, "ANCHOR_LEFT")
+    if FP.PopulateLauncherTooltip then
+        FP.PopulateLauncherTooltip(GameTooltip)
+    else
+        GameTooltip:AddLine("|cff3ee082Forever|r|cffe8dec4Prep|r v" .. tostring(FP.VERSION), 1, 1, 1)
+        GameTooltip:AddLine("Left-Click: Open Prep & Checklist", 0.91, 0.87, 0.77)
+        GameTooltip:AddLine("Right-Click: Show / Hide HUD", 0.89, 0.72, 0.36)
+    end
+    GameTooltip:Show()
+end
+
+function ForeverPrep_OnAddonCompartmentLeave()
+    if GameTooltip then GameTooltip:Hide() end
 end
 
 function FP.FormatCopper(copper)
@@ -987,10 +1072,10 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
             ForeverPrepCharDB.initialized = true
             FP.AutoInitForPlayerClass()
         end
-        ForeverPrepCharDB.dbVersion = 24
+        ForeverPrepCharDB.dbVersion = 25
         if FP.InitHUD then FP.InitHUD() end
         if FP.InitUI then FP.InitUI() end
-        FP.Print("v" .. FP.VERSION .. " loaded. |cffffffff/prep|r UI | |cffffffff/prep profile <name>|r | |cffffffff/prep check|r AH Scan | |cffffffff/prep ah|r Sync")
+        FP.Print("v" .. FP.VERSION .. " loaded. |cffffffff/prep|r UI | |cffffffff/prep show|r / |cffffffff/prep hide|r HUD | |cffffffff/prep ah|r Sync")
     elseif event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(1.0, function() FP.RefreshAll(); FP.WriteHubSnapshot() end)
     elseif (event == "UNIT_AURA" and (arg1 == "player" or arg1 == "pet")) or (event == "UNIT_PET" and arg1 == "player") then
@@ -1047,7 +1132,11 @@ SlashCmdList["FOREVERPREP"] = function(msg)
     elseif cmd == "ah mats" or cmd == "mats" then if FP.SyncToAuctionator then FP.SyncToAuctionator("mats") end
     elseif cmd == "ah full" or cmd == "full" then if FP.SyncToAuctionator then FP.SyncToAuctionator("full") end
     elseif cmd == "export" or cmd == "copy" then if FP.ShowImportStringPopup then FP.ShowImportStringPopup(ForeverPrepCharDB.ahMode or "smart") end
-    elseif cmd == "lock" then ForeverPrepCharDB.hudLocked = not ForeverPrepCharDB.hudLocked; FP.Print("HUD " .. (ForeverPrepCharDB.hudLocked and "|cff6ee7b7LOCKED|r" or "|cfffbbf24UNLOCKED|r")); FP.RefreshAll()
+    elseif cmd == "show" or cmd == "hud show" then
+        FP.SetHUDShown(true)
+    elseif cmd == "hide" or cmd == "hud hide" then
+        FP.SetHUDShown(false)
+    elseif cmd == "lock" then ForeverPrepCharDB.hudLocked = not ForeverPrepCharDB.hudLocked; FP.Print("HUD " .. (ForeverPrepCharDB.hudLocked and "|cff3ee082LOCKED|r" or "|cfff5a623UNLOCKED|r")); FP.RefreshAll()
     elseif cmd == "test" then FP.testMode = not FP.testMode; FP.Print("HUD Test: " .. (FP.testMode and "|cff6ee7b7ON|r" or "|cff9ca3afOFF|r")); FP.RefreshAll()
     elseif cmd == "debug" then
         FP.ScanAuras()
@@ -1059,6 +1148,6 @@ SlashCmdList["FOREVERPREP"] = function(msg)
         end
         FP.Print(string.format("Weapon Enchants -> MH: %s (%s) | OH: %s (%s)", tostring(FP.weaponEnch.mh), FP.FormatTimeShort(FP.weaponEnch.mhSec), tostring(FP.weaponEnch.oh), FP.FormatTimeShort(FP.weaponEnch.ohSec)))
     else
-        FP.Print("Commands: |cffffffff/prep|r | |cffffffff/prep profile <name>|r | |cffffffff/prep check|r | |cffffffff/prep ah|r | |cffffffff/prep lock|r | |cffffffff/prep test|r | |cffffffff/prep debug|r")
+        FP.Print("Commands: |cffffffff/prep|r | |cffffffff/prep show|r | |cffffffff/prep hide|r | |cffffffff/prep profile <name>|r | |cffffffff/prep check|r | |cffffffff/prep ah|r | |cffffffff/prep lock|r | |cffffffff/prep test|r | |cffffffff/prep debug|r")
     end
 end

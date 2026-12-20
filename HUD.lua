@@ -8,14 +8,16 @@ local stockAnchor, stockHeader
 local hudButtons = {}
 local stockButtons = {}
 local launcherBtn
+local ldbObj, ldbIcon
 
-local function CreateBorder(frame, r, g, b, a)
+local function CreateBorder(frame, thickness, r, g, b, a)
+    local t = thickness or 2
     local border = {}
     local edges = {
-        { "TOPLEFT", "TOPRIGHT", 0, 0, nil, 2 },
-        { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 0, nil, 2 },
-        { "TOPLEFT", "BOTTOMLEFT", 0, 0, 2, nil },
-        { "TOPRIGHT", "BOTTOMRIGHT", 0, 0, 2, nil },
+        { "TOPLEFT", "TOPRIGHT", 0, 0, nil, t },
+        { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 0, nil, t },
+        { "TOPLEFT", "BOTTOMLEFT", 0, 0, t, nil },
+        { "TOPRIGHT", "BOTTOMRIGHT", 0, 0, t, nil },
     }
     for i, e in ipairs(edges) do
         local tex = frame:CreateTexture(nil, "OVERLAY")
@@ -29,10 +31,39 @@ local function CreateBorder(frame, r, g, b, a)
     frame._fpBorder = border
 end
 
-local function SetBorderColor(frame, r, g, b, a)
+local function SetBorderStyle(frame, style, r, g, b, a)
     if not frame._fpBorder then return end
-    for _, tex in ipairs(frame._fpBorder) do
-        tex:SetColorTexture(r, g, b, a or 1)
+    local alpha = a or 1
+    local t = (style == "bold") and 2 or 1
+    local br, bg, bb, ba = r, g, b, alpha
+
+    if style == "crest" then
+        -- Antique gold rim + colored top status accent strip
+        br, bg, bb, ba = 0.78, 0.60, 0.26, 0.95
+    elseif style == "minimal" then
+        br, bg, bb, ba = 0.16, 0.19, 0.25, 0.85
+    end
+
+    local bdr = frame._fpBorder
+    bdr[1]:SetHeight(t); bdr[1]:SetColorTexture(br, bg, bb, ba)
+    bdr[2]:SetHeight(t); bdr[2]:SetColorTexture(br, bg, bb, ba)
+    bdr[3]:SetWidth(t);  bdr[3]:SetColorTexture(br, bg, bb, ba)
+    bdr[4]:SetWidth(t);  bdr[4]:SetColorTexture(br, bg, bb, ba)
+
+    if frame.accentTop then
+        if style == "crest" then
+            frame.accentTop:SetColorTexture(r, g, b, alpha)
+            frame.accentTop:Show()
+        else
+            frame.accentTop:Hide()
+        end
+    end
+
+    if frame.icon then
+        local inset = (style == "bold") and 2 or 1
+        frame.icon:ClearAllPoints()
+        frame.icon:SetPoint("TOPLEFT", inset, -inset)
+        frame.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     end
 end
 
@@ -67,16 +98,16 @@ local function CreateHUDButton(parent, namePrefix, index)
 
     local bg = btn:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0.05, 0.06, 0.08, 0.9)
+    bg:SetColorTexture(0.05, 0.06, 0.08, 0.94)
 
     local icon = btn:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", 2, -2)
-    icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    icon:SetPoint("TOPLEFT", 1, -1)
+    icon:SetPoint("BOTTOMRIGHT", -1, 1)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     btn.icon = icon
 
     local topText = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    topText:SetPoint("TOP", btn, "TOP", 0, -2)
+    topText:SetPoint("TOP", btn, "TOP", 0, -3)
     topText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
     btn.topText = topText
 
@@ -90,20 +121,27 @@ local function CreateHUDButton(parent, namePrefix, index)
     tagText:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
     btn.tagText = tagText
 
-    CreateBorder(btn, 0.95, 0.35, 0.35, 0.95)
+    CreateBorder(btn, 1, 0.78, 0.60, 0.26, 0.95)
+
+    local accentTop = btn:CreateTexture(nil, "OVERLAY", nil, 2)
+    accentTop:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    accentTop:SetPoint("TOPRIGHT", btn, "TOPRIGHT", -1, -1)
+    accentTop:SetHeight(2)
+    accentTop:SetColorTexture(0.91, 0.33, 0.33, 1)
+    btn.accentTop = accentTop
 
     btn:SetScript("OnEnter", function(self)
         if not self._entry then return end
         local e = self._entry
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(e.label or e.name, 1, 1, 1)
-        if e.note then GameTooltip:AddLine(e.note, 0.72, 0.80, 0.90) end
+        GameTooltip:AddLine(e.label or e.name, 0.91, 0.87, 0.77)
+        if e.note then GameTooltip:AddLine(e.note, 0.62, 0.70, 0.82) end
         if self._state == "MISSING" then
-            GameTooltip:AddLine("Status: MISSING", 1, 0.35, 0.35)
+            GameTooltip:AddLine("Status: MISSING", 0.95, 0.35, 0.35)
         elseif self._state == "LOW_TIME" then
-            GameTooltip:AddLine("Status: Expiring (" .. FP.FormatTimeShort(self._remSec) .. ")", 1, 0.78, 0.25)
+            GameTooltip:AddLine("Status: Expiring (" .. FP.FormatTimeShort(self._remSec) .. ")", 0.96, 0.65, 0.14)
         elseif self._state == "STOCK_LOW" then
-            GameTooltip:AddLine("Status: Low Bag Stock!", 1, 0.60, 0.20)
+            GameTooltip:AddLine("Status: Low Bag Stock!", 0.98, 0.57, 0.20)
         end
         if e.kind ~= "buff" and not e.isBuffOnly then
             local bag, tgt = self._bagCount or 0, self._target or 0
@@ -114,13 +152,13 @@ local function CreateHUDButton(parent, namePrefix, index)
                 local ready = FP.GetTurninReadyCount(e)
                 if ready > 0 then stockLine = stockLine .. string.format("  (Turn-in mats: +%d)", ready) end
             end
-            GameTooltip:AddLine(stockLine, bag < tgt and 1 or 0.43, bag < tgt and 0.75 or 0.91, bag < tgt and 0.25 or 0.72)
+            GameTooltip:AddLine(stockLine, bag < tgt and 0.96 or 0.24, bag < tgt and 0.65 or 0.88, bag < tgt and 0.14 or 0.51)
             if not e.bagOnly and bag > 0 then
-                if e.targetUnit == "pet" then GameTooltip:AddLine("Left-Click: Cast on Pet", 0.43, 0.91, 0.72)
-                elseif e.weaponSlot then GameTooltip:AddLine("Left-Click: Apply to " .. e.weaponSlot, 0.43, 0.91, 0.72)
-                else GameTooltip:AddLine("Left-Click: Use from bags", 0.43, 0.91, 0.72) end
+                if e.targetUnit == "pet" then GameTooltip:AddLine("Left-Click: Cast on Pet", 0.24, 0.88, 0.51)
+                elseif e.weaponSlot then GameTooltip:AddLine("Left-Click: Apply to " .. e.weaponSlot, 0.24, 0.88, 0.51)
+                else GameTooltip:AddLine("Left-Click: Use from bags", 0.24, 0.88, 0.51) end
             elseif not e.bagOnly and bag == 0 then
-                GameTooltip:AddLine("Out of stock — restock via /prep ah", 1, 0.4, 0.4)
+                GameTooltip:AddLine("Out of stock — restock via /prep ah", 0.95, 0.35, 0.35)
             end
         else
             GameTooltip:AddLine("Ask raid / self-cast to rebuff", 0.65, 0.78, 0.95)
@@ -143,16 +181,25 @@ local function CreateAnchorBar(frameName, headerTitle, posKey)
     anchor:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
 
     local header = CreateFrame("Frame", nil, anchor, "BackdropTemplate")
-    header:SetHeight(18)
+    header:SetHeight(20)
     header:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
     header:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, 0)
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    header:SetBackdropColor(0.08, 0.11, 0.15, 0.92)
-    header:SetBackdropBorderColor(0.43, 0.91, 0.72, 0.85)
+    header:SetBackdropColor(0.067, 0.075, 0.094, 0.95)
+    header:SetBackdropBorderColor(0.710, 0.537, 0.220, 0.95)
+
+    local logo = header:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(14, 14)
+    logo:SetPoint("LEFT", 4, 0)
+    logo:SetTexture(FP.ICON_64)
+
     local ht = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    ht:SetPoint("CENTER"); ht:SetText(headerTitle)
+    ht:SetPoint("LEFT", logo, "RIGHT", 4, 0)
+    ht:SetPoint("RIGHT", -4, 0)
+    ht:SetJustifyH("CENTER")
+    ht:SetText(headerTitle)
 
     header:SetScript("OnDragStart", function()
         if not ForeverPrepCharDB.hudLocked and not InCombatLockdown() then anchor:StartMoving() end
@@ -165,51 +212,173 @@ local function CreateAnchorBar(frameName, headerTitle, posKey)
     return anchor, header
 end
 
-local function CreateLauncher()
-    launcherBtn = CreateFrame("Button", "ForeverPrepLauncher", UIParent, "BackdropTemplate")
-    launcherBtn:SetSize(46, 24); launcherBtn:SetFrameStrata("MEDIUM")
-    launcherBtn:SetMovable(true); launcherBtn:EnableMouse(true); launcherBtn:RegisterForDrag("LeftButton"); launcherBtn:SetClampedToScreen(true)
-    local pos = ForeverPrepCharDB.launcherPos
-    launcherBtn:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
-    launcherBtn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    launcherBtn:SetBackdropColor(0.08, 0.10, 0.14, 0.92); launcherBtn:SetBackdropBorderColor(0.43, 0.91, 0.72, 0.85)
-    local lbl = launcherBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lbl:SetPoint("CENTER"); lbl:SetText("|cff6ee7b7FP|r")
-    launcherBtn.label = lbl
+-- ==================== SHARED LAUNCHER TOOLTIP & CLICK HANDLER ====================
+function FP.PopulateLauncherTooltip(tt)
+    if not tt then return end
+    tt:AddLine("|cff3ee082Forever|r|cffe8dec4Prep|r  |cffe2b75bv" .. tostring(FP.VERSION) .. "|r", 1, 1, 1)
 
-    launcherBtn:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    if ForeverPrepCharDB then
+        local setupName = ForeverPrepCharDB.activeProfile
+            or (ForeverPrepCharDB.selectedClass and ForeverPrepCharDB.selectedSpec and FP.GetPresetDisplayLabel(ForeverPrepCharDB.selectedClass, ForeverPrepCharDB.selectedSpec, ForeverPrepCharDB.presetTier))
+        if setupName then
+            tt:AddLine("Setup: |cffe8dec4" .. setupName .. "|r", 0.62, 0.69, 0.78)
+        end
+        local missingBuffs, shortStock = FP.GetSummaryCounts()
+        local hudOn = ForeverPrepCharDB.hudEnabled == true
+        tt:AddDoubleLine(
+            "Missing Buffs: " .. (missingBuffs > 0 and ("|cffe85454" .. missingBuffs .. "|r") or "|cff3ee0820|r"),
+            "Short Stock: " .. (shortStock > 0 and ("|cfff5a623" .. shortStock .. "|r") or "|cff3ee0820|r"),
+            0.78, 0.82, 0.88, 0.78, 0.82, 0.88
+        )
+        tt:AddLine("HUD Display: " .. (hudOn and "|cff3ee082Shown|r" or "|cfff5a623Hidden|r"), 0.78, 0.82, 0.88)
+    end
+
+    tt:AddLine(" ")
+    tt:AddLine("|cff3ee082Left-Click:|r Open Prep & Checklist", 0.91, 0.87, 0.77)
+    tt:AddLine("|cffe2b75bRight-Click:|r Show / Hide HUD", 0.91, 0.87, 0.77)
+    tt:AddLine("|cff93c5fdShift-Click:|r Sync AH Shopping List", 0.91, 0.87, 0.77)
+    if ForeverPrepCharDB and ForeverPrepCharDB.buttonMode == "floating" then
+        if ForeverPrepCharDB.floatingButtonLocked then
+            tt:AddLine("|cff8d98abPosition Locked (unlock in HUD Layout)|r", 0.6, 0.65, 0.72)
+        else
+            tt:AddLine("|cff8d98abDrag: Move anywhere on screen|r", 0.6, 0.65, 0.72)
+        end
+    else
+        tt:AddLine("|cff8d98abDrag: Reposition around Minimap|r", 0.6, 0.65, 0.72)
+    end
+end
+
+local function HandleLauncherClick(_, button)
+    if button == "RightButton" then
+        FP.ToggleHUD()
+    elseif IsShiftKeyDown() then
+        if FP.SyncToAuctionator then
+            FP.SyncToAuctionator((ForeverPrepCharDB and ForeverPrepCharDB.ahMode) or "smart")
+        end
+    else
+        if FP.ToggleUI then FP.ToggleUI() end
+    end
+end
+
+local function InitMinimapIcon()
+    if ldbObj then return end
+    local ldb = LibStub and LibStub("LibDataBroker-1.1", true)
+    ldbIcon = LibStub and LibStub("LibDBIcon-1.0", true)
+    if not ldb or not ldbIcon then return end
+
+    ForeverPrepCharDB.minimap = ForeverPrepCharDB.minimap or { hide = false, minimapPos = 220, lock = false }
+    ForeverPrepCharDB.minimap.hide = (ForeverPrepCharDB.buttonMode ~= "minimap")
+
+    ldbObj = ldb:NewDataObject("ForeverPrep", {
+        type  = "launcher",
+        label = "ForeverPrep",
+        text  = "ForeverPrep",
+        icon  = FP.ICON_64,
+        OnClick = HandleLauncherClick,
+        OnTooltipShow = function(tt)
+            FP.PopulateLauncherTooltip(tt)
+        end,
+    })
+
+    if ldbObj and not ldbIcon:IsRegistered("ForeverPrep") then
+        ldbIcon:Register("ForeverPrep", ldbObj, ForeverPrepCharDB.minimap)
+    end
+end
+
+local function CreateFloatingLauncher()
+    launcherBtn = CreateFrame("Button", "ForeverPrepLauncher", UIParent, "BackdropTemplate")
+    local sz = math.max(28, math.min(56, (ForeverPrepCharDB and ForeverPrepCharDB.floatingButtonSize) or 38))
+    launcherBtn:SetSize(sz, sz)
+    launcherBtn:SetFrameStrata("MEDIUM")
+    launcherBtn:SetMovable(true)
+    launcherBtn:EnableMouse(true)
+    launcherBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    launcherBtn:RegisterForDrag("LeftButton")
+    launcherBtn:SetClampedToScreen(true)
+
+    local pos = ForeverPrepCharDB.launcherPos or { point = "TOPRIGHT", relPoint = "TOPRIGHT", x = -220, y = -160 }
+    launcherBtn:SetPoint(pos.point, UIParent, pos.relPoint, pos.x, pos.y)
+
+    launcherBtn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    launcherBtn:SetBackdropColor(0.067, 0.075, 0.094, 0.92)
+    launcherBtn:SetBackdropBorderColor(0.710, 0.537, 0.220, 0.95)
+
+    local icon = launcherBtn:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    icon:SetTexture(FP.ICON_128)
+    launcherBtn.icon = icon
+
+    -- Corner count badge (only shown when buffs/stock need attention)
+    local badge = CreateFrame("Frame", nil, launcherBtn, "BackdropTemplate")
+    badge:SetSize(18, 14)
+    badge:SetPoint("BOTTOMRIGHT", launcherBtn, "BOTTOMRIGHT", 3, -3)
+    badge:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    badge:SetBackdropColor(0.55, 0.12, 0.14, 0.96)
+    badge:SetBackdropBorderColor(0.886, 0.718, 0.357, 0.95)
+    local bTxt = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bTxt:SetPoint("CENTER", 0, 0)
+    bTxt:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    badge.text = bTxt
+    badge:Hide()
+    launcherBtn.badge = badge
+
+    launcherBtn:SetScript("OnDragStart", function(self)
+        if not ForeverPrepCharDB.floatingButtonLocked then
+            self:StartMoving()
+        end
+    end)
     launcherBtn:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local p, _, rp, x, y = self:GetPoint()
         ForeverPrepCharDB.launcherPos = { point = p, relPoint = rp, x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
     end)
-    launcherBtn:SetScript("OnClick", function()
-        if IsShiftKeyDown() then FP.SyncToAuctionator(ForeverPrepCharDB.ahMode or "smart")
-        elseif FP.ToggleUI then FP.ToggleUI() end
-    end)
+    launcherBtn:SetScript("OnClick", HandleLauncherClick)
     launcherBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(0.886, 0.718, 0.357, 1)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|cff6ee7b7ForeverPrep|r v" .. FP.VERSION, 1, 1, 1)
-        GameTooltip:AddLine("Left-Click: Open Prep & Checklist", 0.85, 0.9, 0.95)
-        GameTooltip:AddLine("Shift-Click: Sync AH Shopping List", 0.43, 0.91, 0.72)
-        GameTooltip:AddLine("Drag: Move button", 0.6, 0.65, 0.72)
+        FP.PopulateLauncherTooltip(GameTooltip)
         GameTooltip:Show()
     end)
-    launcherBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    launcherBtn:SetShown(ForeverPrepCharDB.showLauncher == true)
+    launcherBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(0.710, 0.537, 0.220, 0.95)
+        GameTooltip:Hide()
+    end)
 end
 
 function FP.UpdateLauncherVisibility()
-    if launcherBtn and ForeverPrepCharDB then launcherBtn:SetShown(ForeverPrepCharDB.showLauncher == true) end
+    if not ForeverPrepCharDB then return end
+    local mode = ForeverPrepCharDB.buttonMode or "minimap"
+    ForeverPrepCharDB.showLauncher = (mode ~= "hidden")
+
+    -- Sync LibDBIcon minimap button
+    ForeverPrepCharDB.minimap = ForeverPrepCharDB.minimap or { hide = false, minimapPos = 220, lock = false }
+    ForeverPrepCharDB.minimap.hide = (mode ~= "minimap")
+    if ldbIcon and ldbIcon:IsRegistered("ForeverPrep") then
+        if mode == "minimap" then
+            ldbIcon:Show("ForeverPrep")
+        else
+            ldbIcon:Hide("ForeverPrep")
+        end
+    end
+
+    -- Sync Free-Floating crest button
+    if launcherBtn then
+        local sz = math.max(28, math.min(56, ForeverPrepCharDB.floatingButtonSize or 38))
+        launcherBtn:SetSize(sz, sz)
+        launcherBtn:SetShown(mode == "floating")
+    end
 end
 
 function FP.InitHUD()
     if hudAnchor then return end
-    hudAnchor, hudHeader = CreateAnchorBar("ForeverPrepHUDAnchor", "|cff6ee7b7ForeverPrep HUD|r (Drag)", "hudPos")
-    stockAnchor, stockHeader = CreateAnchorBar("ForeverPrepStockAnchor", "|cfffb923cLow Stock Bar|r (Drag)", "stockPos")
+    hudAnchor, hudHeader = CreateAnchorBar("ForeverPrepHUDAnchor", "|cff3ee082ForeverPrep HUD|r (Drag)", "hudPos")
+    stockAnchor, stockHeader = CreateAnchorBar("ForeverPrepStockAnchor", "|cfff5a623Low Stock Bar|r (Drag)", "stockPos")
     for i = 1, MAX_HUD_BUTTONS do hudButtons[i] = CreateHUDButton(hudAnchor, "ForeverPrepHUDButton", i) end
     for i = 1, MAX_STOCK_BUTTONS do stockButtons[i] = CreateHUDButton(stockAnchor, "ForeverPrepStockButton", i) end
-    CreateLauncher()
+    InitMinimapIcon()
+    CreateFloatingLauncher()
+    FP.UpdateLauncherVisibility()
     FP.ApplyHUDStateDriver()
 end
 
@@ -261,6 +430,7 @@ local function RenderBar(anchor, header, buttons, maxBtns, queue, layout)
     local perLine  = math.max(1, math.min(20, layout.iconsPerLine or 10))
     local flow, growX, growY = layout.flow or "horizontal", layout.growX or "right", layout.growY or "down"
     local zoom = layout.zoomIcons ~= false
+    local borderStyle = layout.borderStyle or "crest"
 
     anchor:SetScale(layout.hudScale or 1.0)
     anchor:SetAlpha(layout.alpha or 1.0)
@@ -278,8 +448,8 @@ local function RenderBar(anchor, header, buttons, maxBtns, queue, layout)
     local step = iconSize + padding
     local gridW = math.max(iconSize, cols * step - padding)
     local gridH = math.max(iconSize, rows * step - padding)
-    local barW = math.max(showHeader and 200 or iconSize, gridW)
-    local headerH = showHeader and 22 or 0
+    local barW = math.max(showHeader and 206 or iconSize, gridW)
+    local headerH = showHeader and 24 or 0
     anchor:SetSize(barW, math.max(24, headerH + gridH))
 
     for i = 1, maxBtns do
@@ -293,31 +463,31 @@ local function RenderBar(anchor, header, buttons, maxBtns, queue, layout)
 
             if item.state == "MISSING" then
                 if e.kind ~= "buff" and not e.isBuffOnly and item.bagCount == 0 then
-                    SetBorderColor(btn, 0.95, 0.22, 0.22, 1); btn.icon:SetDesaturated(true); btn.icon:SetVertexColor(0.7, 0.4, 0.4)
+                    SetBorderStyle(btn, borderStyle, 0.92, 0.22, 0.22, 1); btn.icon:SetDesaturated(true); btn.icon:SetVertexColor(0.7, 0.4, 0.4)
                 else
-                    SetBorderColor(btn, 0.96, 0.36, 0.36, 1); btn.icon:SetDesaturated(false); btn.icon:SetVertexColor(1, 1, 1)
+                    SetBorderStyle(btn, borderStyle, 0.91, 0.33, 0.33, 1); btn.icon:SetDesaturated(false); btn.icon:SetVertexColor(1, 1, 1)
                 end
                 btn.topText:SetText("")
             elseif item.state == "LOW_TIME" then
-                SetBorderColor(btn, 0.98, 0.75, 0.14, 1); btn.icon:SetDesaturated(false); btn.icon:SetVertexColor(1, 1, 1)
-                btn.topText:SetText("|cfffbbf24" .. FP.FormatTimeShort(item.remSec) .. "|r")
+                SetBorderStyle(btn, borderStyle, 0.96, 0.65, 0.14, 1); btn.icon:SetDesaturated(false); btn.icon:SetVertexColor(1, 1, 1)
+                btn.topText:SetText("|cfff5a623" .. FP.FormatTimeShort(item.remSec) .. "|r")
             elseif item.state == "STOCK_LOW" then
-                SetBorderColor(btn, 0.98, 0.55, 0.16, 1); btn.icon:SetDesaturated(item.bagCount == 0); btn.icon:SetVertexColor(1, 0.9, 0.8)
+                SetBorderStyle(btn, borderStyle, 0.98, 0.55, 0.16, 1); btn.icon:SetDesaturated(item.bagCount == 0); btn.icon:SetVertexColor(1, 0.9, 0.8)
                 btn.topText:SetText("|cfffb923cLOW|r")
             else
-                SetBorderColor(btn, 0.43, 0.91, 0.72, 0.95); btn.icon:SetDesaturated(false); btn.icon:SetVertexColor(1, 1, 1)
-                btn.topText:SetText("|cff6ee7b7OK|r")
+                SetBorderStyle(btn, borderStyle, 0.24, 0.88, 0.51, 0.95); btn.icon:SetDesaturated(false); btn.icon:SetVertexColor(1, 1, 1)
+                btn.topText:SetText("|cff3ee082OK|r")
             end
 
             if e.kind ~= "buff" and not e.isBuffOnly then
                 local low = item.target > 0 and item.bagCount < item.target
-                btn.countText:SetText((low and "|cffff6b6b" or "|cffffffff") .. tostring(item.bagCount) .. "|r")
+                btn.countText:SetText((low and "|cffe85454" or "|cffe8dec4") .. tostring(item.bagCount) .. "|r")
             else
                 btn.countText:SetText("")
             end
 
             if e.weaponSlot then btn.tagText:SetText("|cff93c5fd" .. e.weaponSlot .. "|r")
-            elseif e.targetUnit == "pet" then btn.tagText:SetText("|cfffde047PET|r")
+            elseif e.targetUnit == "pet" then btn.tagText:SetText("|cffe2b75bPET|r")
             else btn.tagText:SetText("") end
 
             if e.kind ~= "buff" and not e.isBuffOnly and not e.bagOnly then
@@ -389,8 +559,17 @@ function FP.UpdateHUD()
     local mainCount = RenderBar(hudAnchor, hudHeader, hudButtons, MAX_HUD_BUTTONS, mainQueue, mainLayout)
     local stockCount = (splitLowStock and ForeverPrepCharDB.showLowStockHUD) and RenderBar(stockAnchor, stockHeader, stockButtons, MAX_STOCK_BUTTONS, stockQueue, stockLayout) or 0
 
-    if launcherBtn and launcherBtn.label then
-        local total = mainCount + stockCount
-        launcherBtn.label:SetText((total > 0 and not FP.testMode) and ("|cffff6b6bFP:" .. total .. "|r") or "|cff6ee7b7FP|r")
+    local total = mainCount + stockCount
+    if ldbObj then
+        ldbObj.text = (total > 0 and not FP.testMode) and ("ForeverPrep (" .. total .. ")") or "ForeverPrep"
+    end
+    if launcherBtn and launcherBtn.badge then
+        if total > 0 and not FP.testMode then
+            launcherBtn.badge.text:SetText(tostring(total))
+            launcherBtn.badge:SetWidth(total >= 10 and 22 or 16)
+            launcherBtn.badge:Show()
+        else
+            launcherBtn.badge:Hide()
+        end
     end
 end

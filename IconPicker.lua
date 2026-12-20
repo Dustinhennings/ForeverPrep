@@ -140,10 +140,10 @@ local function RenderPage()
 
     for _, fb in ipairs(pickerFrame.filterBtns) do
         if fb._id == currentFilter then
-            fb:SetBackdropBorderColor(0.43, 0.91, 0.72, 1)
-            fb.label:SetText("|cff6ee7b7" .. fb._text .. "|r")
+            fb:SetBackdropBorderColor(0.243, 0.878, 0.510, 1)
+            fb.label:SetText("|cff3ee082" .. fb._text .. "|r")
         else
-            fb:SetBackdropBorderColor(0.30, 0.37, 0.47, 1)
+            fb:SetBackdropBorderColor(0.220, 0.259, 0.329, 1)
             fb.label:SetText(fb._text)
         end
     end
@@ -155,8 +155,8 @@ local function StyleBox(f, bgR, bgG, bgB, bgA, bdR, bdG, bdB)
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
     })
-    f:SetBackdropColor(bgR or 0.08, bgG or 0.09, bgB or 0.12, bgA or 0.97)
-    f:SetBackdropBorderColor(bdR or 0.28, bdG or 0.34, bdB or 0.44, 1)
+    f:SetBackdropColor(bgR or 0.067, bgG or 0.075, bgB or 0.094, bgA or 0.98)
+    f:SetBackdropBorderColor(bdR or 0.710, bdG or 0.537, bdB or 0.220, 0.95)
 end
 
 local function MakeBtn(parent, w, h, text, onClick)
@@ -188,7 +188,7 @@ function FP.OpenIconPicker(onSelect)
 
         local title = pickerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOPLEFT", 14, -12)
-        title:SetText("|cff6ee7b7Select Custom Icon|r (Macro Icons)")
+        title:SetText("|cff3ee082Select Custom Icon|r  |cff8d98ab(Macro Icons)|r")
 
         local closeBtn = MakeBtn(pickerFrame, 24, 22, "X", function() pickerFrame:Hide() end)
         closeBtn:SetPoint("TOPRIGHT", -10, -10)
@@ -255,7 +255,7 @@ function FP.OpenIconPicker(onSelect)
             btn.tex = tex
 
             btn:SetScript("OnEnter", function(self)
-                self:SetBackdropBorderColor(0.43, 0.91, 0.72, 1)
+                self:SetBackdropBorderColor(0.886, 0.718, 0.357, 1)
                 if self._icon then
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:AddLine("Icon ID / Path", 1, 1, 1)
@@ -264,7 +264,7 @@ function FP.OpenIconPicker(onSelect)
                 end
             end)
             btn:SetScript("OnLeave", function(self)
-                self:SetBackdropBorderColor(0.22, 0.27, 0.35, 1)
+                self:SetBackdropBorderColor(0.180, 0.212, 0.275, 1)
                 GameTooltip:Hide()
             end)
             btn:SetScript("OnClick", function(self)
